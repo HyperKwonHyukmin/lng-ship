@@ -32,7 +32,7 @@ export class Ship {
   // a file that failed is forgotten, so that the next request tries again
   file(k) { return this.ready[k] || (this.ready[k] = this._file(k).then(() => { this.done[k] = true; delete this.failed[k]; this.onfile && this.onfile(k); }, x => { delete this.ready[k]; this.failed[k] = true; this.onfail && this.onfail(k); throw x; })); }
   async _file(k) {
-    await this.ixp; if (!this.ix.files[k]) return; const z = await getBytes(`geo/${k}.bin`, n => { this.got += n; this.prog && this.prog(this.got, this.total, k); }); const f = await gunzip(z); let t = performance.now();
+    await this.ixp; if (!this.ix.files[k]) return; const z = await getBytes(`geo/${k}.bin?${this.ix.files[k][0]}`, n => { this.got += n; this.prog && this.prog(this.got, this.total, k); }); const f = await gunzip(z); let t = performance.now();
     for (const p of this.parts) if (p.b === k) { this.make(p, f); if (performance.now() - t > 24) { await new Promise(r => setTimeout(r)); t = performance.now(); } } this.e.shadowDirty = true;
   }
   make(p, f) {
