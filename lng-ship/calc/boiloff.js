@@ -53,7 +53,7 @@ export async function create(host, hooks = {}) {
   const pickTank = choice({ id: 'boiloff-tank', label: '3D에서 볼 탱크', cols: 4, value: 1, options: TANKS.map((t, i) => ({ value: i, label: t.name })), onPick(i) { tank = i; fillTanks(); send({ az: 0, el: 8, at: [0, (TANKS[i].y0 + TANKS[i].y1) / 2, 18], span: 70 }); } });
 
   const wall = new Chart({
-    id: 'boiloff-wall', title: '단열벽 속 온도', lead: '온도 차이의 대부분을 폼 두 겹이 버팁니다. 2차 방벽은 약 1 mm로 얇아 선 하나로 그렸습니다.', height: 236,
+    id: 'boiloff-wall', title: '단열벽 속 온도', lead: '온도 차이의 대부분을 폼 두 겹이 버팁니다. 2차 방벽은 아주 얇아 선 하나로 그렸습니다.', height: 236,
     x: { min: 0, max: DEPTH * 1000, digits: 0, label: '안쪽 선체에서 잰 깊이', unit: 'mm', ticks: [0, 100, 200, 320, 421], rows: [0, 20, 100, 200, 320, 370, 421], knots: [20, 320, 321], step: 5 },
     y: { unit: '°C', min: -170, max: 50, count: 5, readDigits: 0, short: ' °C' },
     bands: [{ from: 20, to: 320, label: '2차 단열재', opacity: 0.05 }, { from: 321, to: 421, label: '1차 단열재', opacity: 0.1 }],
