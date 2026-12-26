@@ -1,0 +1,27 @@
+// Camera: orbit, pan and zoom with mouse, touch and keys; smooth flights between saved views.
+import * as T from '../vendor/three.module.js';
+const D = Math.PI / 180, cl = (x, a, b) => Math.min(b, Math.max(a, x));
+export class Rig {
+  constructor(el, cam) { this.el = el; this.cam = cam; this.s = { at: [0, 0, 18], az: 38, el: 9, d: 480, fov: 32 }; this.g = structuredClone(this.s); this.fly = null; this.on = true; this.ptr = new Map(); this.moved = 0; this.still = matchMedia('(prefers-reduced-motion:reduce)'); this.bind(); }
+  // span: how many metres fit across the smaller side of the picture
+  view(v, sec = 1.6) { if (this.still.matches) sec = 0; const g = { at: v.at || this.g.at, az: v.az ?? this.g.az, el: v.el ?? this.g.el, fov: v.fov || 32 }; g.d = v.d || (v.span ? v.span / 2 / Math.tan(g.fov * D / 2) / Math.max(.75, Math.min(2.1, this.cam.aspect)) : this.g.d); const a = this.s; let dz = ((g.az - a.az) % 360 + 540) % 360 - 180; g.az = a.az + dz; if (sec <= .02) { this.s = structuredClone(g); this.g = structuredClone(g); this.fly = null; } else { this.fly = { a: structuredClone(a), b: g, t: 0, n: sec }; this.g = structuredClone(g); } this.touch(); }
+  touch() { this.busy = 1; }
+  step(dt) {
+    let ch = false; if (this.fly) { const f = this.fly; f.t = Math.min(1, f.t + dt / f.n); const k = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), m = (a, b) => a + (b - a) * k; const far = Math.hypot(...f.a.at.map((q, i) => q - f.b.at[i])), up = Math.sin(Math.PI * k) * Math.max(0, far - Math.max(f.a.d, f.b.d)) * .35; this.s.at = f.a.at.map((q, i) => m(q, f.b.at[i])); this.s.az = m(f.a.az, f.b.az); this.s.el = m(f.a.el, f.b.el); this.s.fov = m(f.a.fov, f.b.fov); this.s.d = Math.exp(m(Math.log(f.a.d), Math.log(f.b.d))) + up; if (f.t >= 1) this.fly = null; ch = true; }
+    else { const k = 1 - Math.exp(-dt * 14), q = this.s, g = this.g; const go = (a, b) => { const x = b - a; if (Math.abs(x) > 1e-4) ch = true; return a + x * k; }; q.az = go(q.az, g.az); q.el = go(q.el, g.el); q.fov = go(q.fov, g.fov); q.d = Math.exp(go(Math.log(q.d), Math.log(g.d))); q.at = q.at.map((a, i) => go(a, g.at[i])); }
+    this.apply(); return ch;
+  }
+  apply() { const q = this.s, a = q.az * D, e = q.el * D, c = this.cam; c.fov = q.fov; c.position.set(q.at[0] + q.d * Math.cos(e) * Math.sin(a), q.at[1] - q.d * Math.cos(e) * Math.cos(a), q.at[2] + q.d * Math.sin(e)); c.up.set(0, 0, 1); c.lookAt(...q.at); c.updateMatrixWorld(true); }
+  pan(dx, dy) { const k = 2 * this.g.d * Math.tan(this.g.fov * D / 2) / this.el.clientHeight, a = this.g.az * D, e = this.g.el * D, r = [Math.cos(a), Math.sin(a), 0], u = [-Math.sin(e) * Math.sin(a), Math.sin(e) * Math.cos(a), Math.cos(e)]; const n = this.g.at.map((q, i) => q - r[i] * dx * k + u[i] * dy * k); this.g.at = [cl(n[0], -420, 420), cl(n[1], -420, 420), cl(n[2], -40, 160)]; this.stop('pan'); }
+  turn(dx, dy) { this.g.az -= dx * .28; this.g.el = cl(this.g.el + dy * .24, -88, 89); this.stop('turn'); }
+  zoom(f, x, y) { const d0 = this.g.d, d1 = cl(d0 * f, .6, 2600), k = 1 - d1 / d0; if (x !== undefined && this.at) { const p = this.at(x, y); if (p) this.g.at = this.g.at.map((q, i) => q + (p[i] - q) * k * .85); } this.g.d = d1; this.stop('zoom'); }
+  stop(k) { this.fly = null; this.busy = 1; this.onuser && this.onuser(k); }
+  bind() {
+    const e = this.el; e.style.touchAction = 'none';
+    e.addEventListener('pointerdown', v => { if (!this.on) return; if (this.fly) { this.g = structuredClone(this.s); this.fly = null; } e.setPointerCapture(v.pointerId); this.ptr.set(v.pointerId, [v.clientX, v.clientY]); if (this.ptr.size === 1) this.moved = 0; this.btn = v.button; e.focus({ preventScroll: true, focusVisible: false }); });
+    e.addEventListener('pointermove', v => { const p = this.ptr.get(v.pointerId); if (!p) { this.hover && this.hover(v); return; } const n = [v.clientX, v.clientY], dx = n[0] - p[0], dy = n[1] - p[1]; if (this.ptr.size === 1) { this.moved += Math.abs(dx) + Math.abs(dy); if (this.moved > 3) (this.btn === 2 || this.btn === 1 || v.shiftKey) ? this.pan(dx, dy) : this.turn(dx, dy); } else if (this.ptr.size === 2) { this.moved = 99; const o = [...this.ptr.entries()].find(([k]) => k !== v.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(n[0] - o[0], n[1] - o[1]); const r = e.getBoundingClientRect(); if (a > 8 && b > 8) this.zoom(a / b); this.pan(dx / 2, dy / 2); } this.ptr.set(v.pointerId, n); });
+    const up = v => { if (!this.ptr.has(v.pointerId)) return; this.ptr.delete(v.pointerId); if (v.type === 'pointerup' && this.moved <= 5 && this.btn === 0) this.click && this.click(v); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('contextmenu', v => v.preventDefault());
+    e.addEventListener('wheel', v => { v.preventDefault(); if (this.fly) { this.g = structuredClone(this.s); this.fly = null; } const r = e.getBoundingClientRect(); this.zoom(Math.exp(cl(v.deltaY * (v.deltaMode ? 30 : 1), -160, 160) * .0016), v.clientX - r.left, v.clientY - r.top); }, { passive: false });
+    e.addEventListener('dblclick', v => this.dbl && this.dbl(v)); e.addEventListener('keydown', v => { if (v.ctrlKey || v.metaKey || v.altKey) return; const k = { ArrowLeft: [-26, 0], ArrowRight: [26, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[v.key]; if (k) { v.preventDefault(); v.shiftKey ? this.pan(-k[0] * 1.4, k[1] * 1.4) : this.turn(k[0], k[1]); } else if (v.key === '+' || v.key === '=') this.zoom(.85); else if (v.key === '-') this.zoom(1.18); });
+  }
+}

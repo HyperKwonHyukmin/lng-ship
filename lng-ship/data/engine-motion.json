@@ -1,0 +1,1 @@
+{"about": "Running gear of the two main engines. a = a0 + shaft angle; pin x = xe + R sin a, z = ze + R cos a.", "R": 1.543, "L": 3.0, "engines": [{"side": "port", "xe": 9.5, "ze": 4.8, "a0": [-0.0, -3.769911, -2.513274, -1.256637, -5.026548]}, {"side": "stbd", "xe": -9.5, "ze": 4.8, "a0": [0.0, 3.769911, 2.513274, 1.256637, 5.026548]}]}

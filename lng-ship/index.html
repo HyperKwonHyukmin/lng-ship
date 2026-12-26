@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>LNG 운반선</title>
+<meta name="claude:search" content="174,000 m³급 멤브레인형 LNG 운반선을 속까지 볼 수 있는 3차원 모형입니다. 단면과 분해, 선적·추진·공기윤활·구명정 시연, 단계별 건조 순서, 증발가스·슬로싱·적하·복원성 계산을 담았습니다. 공개 제원으로 만든 모형이며 조선소 도면이 아닙니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/page.css"><link rel="stylesheet" href="calc/calc-ui.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <h1>LNG 운반선</h1>
+    <nav id="modes" role="tablist" aria-label="보기 방식"></nav>
+  </header>
+  <section id="panel" role="tabpanel" aria-label="설명과 조작" tabindex="-1"></section>
+  <main id="stage">
+    <canvas id="view" tabindex="0" role="application" aria-label="LNG 운반선 3차원 모형. 끌거나 화살표 키로 돌리고, 휠이나 + − 키로 확대합니다. Shift와 화살표 키를 함께 누르면 옆으로 옮깁니다."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="tools" role="toolbar" aria-label="보기 도구"></div>
+    <div id="caption" role="status"></div>
+    <div id="load"><div class="lbox"><p id="ltext" role="status">배를 불러오는 중입니다.</p><div class="track" role="progressbar" aria-label="불러온 정도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="lbar"></i></div><p id="lnum" class="dim num" aria-hidden="true"></p><button id="lagain" class="btn" type="button" hidden></button></div></div>
+  </main>
+  <div id="pop" role="group" hidden></div>
+</div>
+<noscript><p class="nojs">이 페이지는 자바스크립트를 켜야 볼 수 있습니다.</p></noscript>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

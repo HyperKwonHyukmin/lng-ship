@@ -1,0 +1,10 @@
+// Quiet synthesised sound: rushing liquid and the slow beat of the main engines. Off until asked for.
+export class Sound {
+  constructor() { this.on = false; this.ok = false; this.w = {}; document.addEventListener('visibilitychange', () => this.sync()); }
+  // ok: only the demonstrations have sound; a hidden page is silent
+  allow(ok) { this.ok = ok; this.sync(); }
+  sync() { if (!this.c) return; const run = this.on && this.ok && !document.hidden; Promise.resolve(run ? this.c.resume() : this.c.suspend()).catch(() => {}); }
+  toggle() { this.on = !this.on; if (this.on && !this.c) { const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), n = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = n; s.loop = true; this.f = c.createBiquadFilter(); this.f.type = 'bandpass'; this.f.Q.value = .6; this.g = c.createGain(); this.g.gain.value = 0; s.connect(this.f).connect(this.g).connect(c.destination); s.start(); const s2 = c.createBufferSource(); s2.buffer = n; s2.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 90; this.am = c.createGain(); this.am.gain.value = .5; this.lfo = c.createOscillator(); this.lfo.type = 'sawtooth'; const lg = c.createGain(); lg.gain.value = .5; this.lfo.connect(lg).connect(this.am.gain); this.g2 = c.createGain(); this.g2.gain.value = 0; s2.connect(lp).connect(this.am).connect(this.g2).connect(c.destination); s2.start(); this.lfo.start(); } this.sync(); }
+  begin() { this.w = { r: 0, f: 500, d: 0, n: 1 }; } rush(l, f) { this.w.r = Math.max(this.w.r, l); this.w.f = f; } diesel(l, n) { this.w.d = l; this.w.n = n; }
+  end() { if (!this.on || !this.c) return; const t = this.c.currentTime; this.g.gain.setTargetAtTime(this.w.r * .5, t, .2); this.f.frequency.setTargetAtTime(this.w.f, t, .2); this.g2.gain.setTargetAtTime(this.w.d * 1.6, t, .2); this.lfo.frequency.setTargetAtTime(Math.max(.3, this.w.n * 5), t, .2); }
+}
