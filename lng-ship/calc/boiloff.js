@@ -13,7 +13,7 @@ const USERS = [
   { key: 'burnt', name: '연소 처리', color: 'teal', parts: ['gcu'] },
 ];
 const perDay = (kgh) => kgh * 24 / 1000; // t/day
-const DEPTH = FIXED.mastic + FIXED.t2 + FIXED.tb + FIXED.t1;
+const PLACE = { 0: '안쪽 선체', 0.5: '2차 단열재 가운데', 1: '2차 방벽', 1.5: '1차 단열재 가운데', 2: '화물 쪽' };
 
 export async function create(host, hooks = {}) {
   const panel = openPanel(host, meta.id, hooks), pace = pacer(); await panel.ready;
@@ -24,7 +24,7 @@ export async function create(host, hooks = {}) {
     panel.scene(sceneState({
       tanks: TANKS.map(() => ({ level, surface: null })), section: { axis: 'x', at: 0 }, view, highlight: picked ? USERS.find((u) => u.key === picked).parts : [],
       wallHeat: { tank, outside: input.outside, hull: r.hullT, barrier: r.barrierT, membrane: FIXED.tc, coffer: FIXED.coffer, cofferHull: r.bulkT, flux: r.flux, fluxCoffer: r.fluxC,
-        side: r.tanks[tank].side / 1000, ends: r.tanks[tank].ends / 1000, tanks: r.tanks.map((t) => t.heat / 1000), mastic: FIXED.mastic, secondary: FIXED.t2, barrierThickness: FIXED.tb, primary: FIXED.t1 },
+        side: r.tanks[tank].side / 1000, ends: r.tanks[tank].ends / 1000, tanks: r.tanks.map((t) => t.heat / 1000) },
     }));
   };
 
@@ -34,7 +34,7 @@ export async function create(host, hooks = {}) {
   const change = (key) => (v) => { input[key] = v; refresh(); };
   const slide = (key, label, unit, digits = 0, hint) => slider({ id: `${meta.id}-${key}`, label, unit, digits, hint, ...INPUTS[key], value: input[key], onInput: change(key) });
   const speed = slide('speed', '선속', 'kn', 1), route = slide('route', '항해 거리', '해리');
-  const controls = h('div', { class: 'calc-controls' }, speed.el, slide('outside', '바깥 온도', '°C').el, slide('foam', '단열재 열전도율', 'mW/m·K').el, route.el);
+  const controls = h('div', { class: 'calc-controls' }, speed.el, slide('outside', '바깥 온도', '°C').el, slide('foam', '단열재 열전도율 (기준 대비)', '%').el, route.el);
 
   const daily = (key) => (x) => perDay(boilOff({ ...input, speed: x })[key]);
   const bySpeed = new Chart({
@@ -53,12 +53,12 @@ export async function create(host, hooks = {}) {
   const pickTank = choice({ id: 'boiloff-tank', label: '3D에서 볼 탱크', cols: 4, value: 1, options: TANKS.map((t, i) => ({ value: i, label: t.name })), onPick(i) { tank = i; fillTanks(); send({ az: 0, el: 8, at: [0, (TANKS[i].y0 + TANKS[i].y1) / 2, 18], span: 70 }); } });
 
   const wall = new Chart({
-    id: 'boiloff-wall', title: '단열벽 속 온도', lead: '온도 차이의 대부분을 폼 두 겹이 버팁니다. 2차 방벽은 아주 얇아 선 하나로 그렸습니다.', height: 236,
-    x: { min: 0, max: DEPTH * 1000, digits: 0, label: '안쪽 선체에서 잰 깊이', unit: 'mm', ticks: [0, 100, 200, 320, 421], rows: [0, 20, 100, 200, 320, 370, 421], knots: [20, 320, 321], step: 5 },
+    id: 'boiloff-wall', title: '단열벽 속 온도', lead: '온도 차이의 대부분을 폼 두 겹이 버팁니다. 층의 폭은 실제 두께와 다르게 그렸습니다.', height: 236,
+    x: { min: 0, max: 2, digits: 1, label: '벽 속 위치', ticks: [0, 1, 2], tickText: (t) => PLACE[t], word: (t) => PLACE[t] ?? (t < 1 ? '2차 단열재 속' : '1차 단열재 속'), rows: [0, 0.5, 1, 1.5, 2], knots: [1], step: 0.05 },
     y: { unit: '°C', min: -170, max: 50, count: 5, readDigits: 0, short: ' °C' },
-    bands: [{ from: 20, to: 320, label: '2차 단열재', opacity: 0.05 }, { from: 321, to: 421, label: '1차 단열재', opacity: 0.1 }],
-    refs: [{ x: 320.5, label: '2차 방벽', down: 60 }],
-    series: [{ name: '선체 쪽', color: 'accent', label: false, get: (x) => wallTemperature(x / 1000, r, input.foam) }, { name: '코퍼댐 쪽', color: 'blue', dash: true, label: false, get: (x) => wallTemperature(x / 1000, r, input.foam, 'coffer') }],
+    bands: [{ from: 0, to: 1, label: '2차 단열재', opacity: 0.05 }, { from: 1, to: 2, label: '1차 단열재', opacity: 0.1 }],
+    refs: [{ x: 1 }],
+    series: [{ name: '선체 쪽', color: 'accent', label: false, get: (x) => wallTemperature(x, r, input.foam) }, { name: '코퍼댐 쪽', color: 'blue', dash: true, label: false, get: (x) => wallTemperature(x, r, input.foam, 'coffer') }],
   });
 
   const time = clock({ id: 'boiloff-voyage', label: '항해 경과', max: 1, step: 0.001, value: 0, start: '항해', words: (v) => `${num(v * r.days, 1)}일째, ${num(v * input.route)}해리`,
@@ -81,8 +81,8 @@ export async function create(host, hooks = {}) {
     h('section', { class: 'calc-sec' }, wall.el, facts.el),
     details('계산 조건과 한계',
       '벽을 지나는 정상 상태 열전도로 구한 추정값입니다. 엔진 출력, 재액화 한도, 단열재 열전도율은 가정한 값이고 실제 장비의 보증값이 아닙니다.',
-      '매스틱, 돔, 펌프 타워 받침, 모서리로 더 새는 열과 화물이 출렁여 늘어나는 증발은 넣지 않았습니다. 그래서 같은 두께의 실제 배에서 흔히 보증하는 하루 0.085 % 안팎(추정)보다 작게 나옵니다.',
-      h('dl', { class: 'calc-read' }, [['화물', '174,000 m³의 98.5 %, 450 kg/m³'], ['증발 잠열', '510 kJ/kg'], ['단열재 두께 (Mark III Flex)', '2차 300 mm, 1차 100 mm'], ['선체 쪽 열전달', '2.5 W/m²·K'], ['주기관', '19.5 kn에서 21 MW, 140 g/kWh'], ['선내 전력', '2 MW, 160 g/kWh'], ['재액화 전력', '0.7 kWh/kg'], ['재액화 한도', '36 t/일']].map(([a, b]) => h('div', {}, h('dt', { text: a }), h('dd', { text: b })))),
+      '매스틱, 돔, 펌프 타워 받침, 모서리로 더 새는 열과 화물이 출렁여 늘어나는 증발은 넣지 않았습니다. 그래서 실제 배에서 흔히 보증하는 하루 0.085 % 안팎(추정)보다 작게 나옵니다.',
+      h('dl', { class: 'calc-read' }, [['화물', '174,000 m³의 98.5 %, 450 kg/m³'], ['증발 잠열', '510 kJ/kg'], ['선체 쪽 열전달', '2.5 W/m²·K'], ['주기관', '19.5 kn에서 21 MW, 140 g/kWh'], ['선내 전력', '2 MW, 160 g/kWh'], ['재액화 전력', '0.7 kWh/kg'], ['재액화 한도', '36 t/일']].map(([a, b]) => h('div', {}, h('dt', { text: a }), h('dd', { text: b })))),
       '주기관 연료는 선속의 세제곱으로 늘어난다고 보았습니다. 가스가 모자라면 LNG를 더 기화시키고, 재액화 한도를 넘으면 가스연소장치에서 태웁니다.'),
   );
 
@@ -171,8 +171,8 @@ function flowPicture(onPick) {
 function resistancePicture() {
   const svg = s('svg', { role: 'img' }), key = h('p', { class: 'calc-hint', style: { 'margin-top': '4px' } }), el = h('figure', { class: 'calc-fig', style: { 'margin-top': '16px' } }, h('div', { class: 'calc-fig-title', text: '온도 차이를 버티는 층' }), h('div', { class: 'calc-plot' }, svg), key);
   return { el, draw(r, input) {
-    const width = Math.max(240, Math.round(svg.parentNode.clientWidth || 348)), k = input.foam / 1000, all = r.wall;
-    const parts = [['선체 표면', 1 / FIXED.film, 'ink2'], ['2차 단열재', FIXED.t2 / k, 'ochre'], ['1차 단열재', FIXED.t1 / k, 'teal']].map(([name, q, color]) => ({ name, share: q / all, drop: r.flux * q, color }));
+    const width = Math.max(240, Math.round(svg.parentNode.clientWidth || 348)), k = input.foam / 100, all = r.wall;
+    const parts = [['선체 표면', 1 / FIXED.film, 'ink2'], ['단열재', (FIXED.outer + FIXED.inner) / k, 'ochre']].map(([name, q, color]) => ({ name, share: q / all, drop: r.flux * q, color }));
     put(svg, { width, height: 52, viewBox: `0 0 ${width} 52`, 'aria-label': parts.map((p) => `${p.name} ${num(p.drop)} K`).join(', ') });
     let x = 0; const out = [];
     for (const p of parts) {
